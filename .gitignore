@@ -1,0 +1,12 @@
+__pycache__/
+*.blend1
+# ambiente e segredos
+v/
+.venv/
+.env*
+# gerados pelos scripts
+quadros/
+previa/
+frames/
+som.wav
+legenda.ass
