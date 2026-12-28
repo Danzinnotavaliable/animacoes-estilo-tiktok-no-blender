@@ -69,7 +69,7 @@ def palmas(s,d,v):
 palmas(P('acende',.35),1.4,.22); palmas(P('palmas'),1.7,.35)
 poe(fx,P('regra',.55),tom(1500,.15,5),.15); poe(fx,P('olhei',.25),sobe(300,620,.7),.1)
 poe(fx,P('abreolho',.42),sobe(90,60,.4),.35); poe(fx,P('abreolho',.68),pancada(40,1.4),.9); poe(fx,P('abreolho',.68),tom(1760,.6)+tom(1865,.6),.1)
-for u in(.05,.35,.6,.65,.68): poe(fx,P('lados',u),sobe(500,900,.12)+tom(1400,.1),.2)
+for u in(.05,.35,.6,.65,.68): poe(fx,P('lados',u),sobe(500,900,.12)+tom(1400,.12),.2)
 poe(fx,P('lados',.74),pancada(38,1.2),.9)
 def voz_lua(n,ini,silabas,v=.5):  # murmúrio grave, sem palavras
     for k,(f,d) in enumerate(silabas):
