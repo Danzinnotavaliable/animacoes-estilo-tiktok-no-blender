@@ -1,5 +1,6 @@
 """Legenda (filme.ass) e trilha com efeitos (filme.wav) sincronizadas pelo roteiro.py"""
-import numpy as np, wave
+import numpy as np, wave, subprocess
+from dublagem import FALAS
 from roteiro import *
 t=lambda f:"0:%02d:%05.2f"%divmod(f/FPS,60)
 FALA_LUA={'horas','atrasada'}
@@ -9,15 +10,18 @@ PlayResY: 1920
 [V4+ Styles]
 Format: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BackColour,Bold,Italic,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV
 Style: P,Legenda,96,&H0022F0FF,&H00000000,&H64000000,0,0,1,7,4,5,40,40,0
+Style: C,Legenda,96,&H00FFB4F0,&H00000000,&H64000000,0,0,1,7,4,5,40,40,0
 Style: L,Legenda,112,&H00FFF2C8,&H00602010,&H64000000,0,0,1,8,4,5,40,40,0
 [Events]
 Format: Layer,Start,End,Style,Text
 """)
-for n,txt,s in PLANOS:
-    a,d=INICIO[n]; ps=txt.split(); w=[len(p)+2.5 for p in ps]; x=a-1+1; fim=a-1+d*(.93 if len(ps)>1 else .9)
-    for p,k in zip(ps,w):
-        y=x+(fim-x0)*k/sum(w) if (x0:=a) else 0
-        o.write("Dialogue: 0,%s,%s,%s,{\\pos(540,1430)\\fscx70\\fscy70\\t(0,70,\\fscx108\\fscy108)\\t(70,130,\\fscx100\\fscy100)}%s\n"%(t(x),t(y),'L' if n in FALA_LUA else 'P',p)); x=y
+lista=[]   # (segundo, palavra, quem)
+for arq,ci,cf,pl,at,vel,quem,ps in FALAS:
+    b=(INICIO[pl][0]-1)/FPS+at; lista+=[(b+max(0,t0-ci)/vel,p,quem,b+(cf-ci)/vel) for p,t0 in ps]
+for k,(x,p,quem,fim) in enumerate(lista):
+    y=min(fim+.1,lista[k+1][0]) if k+1<len(lista) else fim+.4
+    T=lambda v:"0:%02d:%05.2f"%divmod(v,60)
+    o.write("Dialogue: 0,%s,%s,%s,{\\pos(540,1430)\\fscx70\\fscy70\\t(0,70,\\fscx108\\fscy108)\\t(70,130,\\fscx100\\fscy100)}%s\n"%(T(x),T(y),{'lua':'L','cida':'C'}.get(quem,'P'),p))
 o.close()
 sr=48000; N=int(TOTAL/FPS*sr); mus=np.zeros(N); fx=np.zeros(N); g=np.random.default_rng(1)
 P=lambda n,x=0: (INICIO[n][0]-1+INICIO[n][1]*x)/FPS     # segundo dentro do filme
@@ -75,7 +79,7 @@ def voz_lua(n,ini,silabas,v=.5):  # murmúrio grave, sem palavras
     for k,(f,d) in enumerate(silabas):
         x=lin(d); e=np.sin(np.pi*x/d)**.6; p=2*np.pi*(f*x+3*np.sin(2*np.pi*5*x)/6)
         poe(fx,P(n,ini)+sum(q[1]*1.05 for q in silabas[:k]),(np.sin(p)+.6*np.sin(2*p)+.35*np.sin(3*p+1)+.2*np.sin(5*p))*e,v*.35)
-voz_lua('horas',.08,[(105,.2),(98,.22),(110,.2),(95,.2),(140,.42)]); voz_lua('atrasada',.08,[(150,.16),(165,.18),(180,.14),(190,.14),(200,.14),(230,.26),(170,.34)],.7)
+# (a lua agora tem voz gravada)
 def range_(s,d,v): x=lin(d); poe(fx,s,np.sign(np.sin(2*np.pi*(55+18*np.sin(2*np.pi*2.3*x))*x))*suave(np.abs(g.normal(size=len(x))),200)*np.sin(np.pi*x/d),v)
 range_(P('puxa',.1),1.7,.14); range_(P('segura'),2.1,.18)
 A=P('arranca')+.55; poe(fx,A,pancada(36,1.6),1.1); poe(fx,A,ruido(1.0,12)*np.exp(-5*lin(1.0)),1.2); poe(fx,A+.05,sobe(200,900,1.0),.16)
@@ -84,5 +88,14 @@ poe(fx,P('embora'),sobe(260,520,1.8),.08); poe(fx,P('outra',.1),sobe(60,130,2.3)
 poe(fx,P('bilhete',.5),ruido(.18,3)*np.exp(-20*lin(.18)),.3); poe(fx,P('bilhete',.6),tom(196,.9)+tom(207,.9),.25)
 poe(fx,P('vez',.55),pancada(60,.5),.9)
 for i,m in enumerate((67,66,65,59)): poe(fx,P('vez',.6)+i*.17,sum(tom(Hz(m-12)*k,.5 if i==3 else .17,3)/k for k in(1,2,3)),.22)
-m=np.tanh((mus*.95+fx*.8)*1.25); m/=abs(m).max()/.88; m[-2400:]*=np.linspace(1,0,2400)
+vz=np.zeros(N)
+for arq,ci,cf,pl,at,vel,quem,ps in FALAS:
+    af=f"atrim={ci}:{cf},asetpts=PTS-STARTPTS,"
+    if quem=='lua': af+=f"aresample=48000,asetrate={int(48000*.8)},aresample=48000,atempo={vel/.8:.4f},bass=g=5:f=140,aecho=0.8:0.6:70|150:0.3|0.18,apad=pad_dur=0.5"
+    else: af+=f"aresample=48000,atempo={vel},highpass=f=80"
+    a=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',f'voz/{arq:02d}.mp3','-af',af,'-ac','1','-ar','48000','-f','f32le','-'],capture_output=True,check=True).stdout,np.float32).astype(float)
+    f=min(300,len(a)//4); a[:f]*=np.linspace(0,1,f); a[-f:]*=np.linspace(1,0,f)
+    viva=a[np.abs(a)>.02]; a=a*(.13/np.sqrt((viva**2).mean())); poe(vz,(INICIO[pl][0]-1)/FPS+at,a)
+e=suave((np.abs(vz)>.01).astype(float),9600); e=np.minimum(e*1.6,1)       # abaixa a trilha sob a voz
+m=np.tanh(vz*2.6)*.9+np.tanh((mus*.95*(1-.62*e)+fx*.8*(1-.45*e))*1.1)*.62; m/=abs(m).max()/.88; m[-2400:]*=np.linspace(1,0,2400)
 w=wave.open('filme.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((m*32767).astype('<i2').tobytes()); w.close(); print('ok',N/sr)
