@@ -97,5 +97,5 @@ for arq,ci,cf,pl,at,vel,quem,ps in FALAS:
     f=min(300,len(a)//4); a[:f]*=np.linspace(0,1,f); a[-f:]*=np.linspace(1,0,f)
     viva=a[np.abs(a)>.02]; a=a*(.13/np.sqrt((viva**2).mean())); poe(vz,(INICIO[pl][0]-1)/FPS+at,a)
 e=suave((np.abs(vz)>.01).astype(float),9600); e=np.minimum(e*1.6,1)       # abaixa a trilha sob a voz
-m=np.tanh(vz*2.6)*.9+np.tanh((mus*.95*(1-.62*e)+fx*.8*(1-.45*e))*1.1)*.62; m/=abs(m).max()/.88; m[-2400:]*=np.linspace(1,0,2400)
+m=np.tanh(vz*2.6)*.9+np.tanh((mus*1.7*(1-.55*e)+fx*.8*(1-.45*e))*1.1)*.62; m/=abs(m).max()/.88; m[-2400:]*=np.linspace(1,0,2400)
 w=wave.open('filme.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((m*32767).astype('<i2').tobytes()); w.close(); print('ok',N/sr)
